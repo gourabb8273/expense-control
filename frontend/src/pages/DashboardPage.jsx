@@ -582,11 +582,36 @@ function DashboardPage() {
     return map;
   }, [filteredTransactions]);
 
+  // January compares with December of the PREVIOUS year (read-only fetch), not December of the new year
+  const [prevDec, setPrevDec] = useState(null);
+  useEffect(() => {
+    if (month !== 1) {
+      setPrevDec(null);
+      return undefined;
+    }
+    let cancelled = false;
+    Promise.all([
+      api.get('/reports/yearly', { params: { year: year - 1 } }).then((r) => r.data?.monthly || []).catch(() => []),
+      api.get('/cashflow/year', { params: { year: year - 1 } }).then((r) => r.data?.months || []).catch(() => []),
+    ]).then(([monthly, cash]) => {
+      if (cancelled) return;
+      const dec = monthly.find((m) => m.month === 12) || {};
+      setPrevDec({
+        totalInvestment: dec.totalInvestment || 0,
+        totalExpense: dec.totalExpense || 0,
+        cashflow: Number(cash[11]) || 0,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [month, year]);
+
   const monthlyComparison = (() => {
     const prevMonthNum = month === 1 ? 12 : month - 1;
     const prevYear = month === 1 ? year - 1 : year;
     const cashflowCurrent = getCashflowNum(year, month);
-    const cashflowPrev = getCashflowNum(prevYear, prevMonthNum);
+    const cashflowPrev = month === 1 ? prevDec?.cashflow || 0 : getCashflowNum(prevYear, prevMonthNum);
     let cashflowSum = 0;
     let cashflowMonthsWithData = 0;
     for (let m = 1; m <= 12; m++) {
@@ -612,7 +637,10 @@ function DashboardPage() {
     }
     const series = yearlySummary.monthly;
     const current = series.find((m) => m.month === month);
-    const prev = series.find((m) => m.month === prevMonthNum) || { totalInvestment: 0, totalExpense: 0 };
+    const prev =
+      month === 1
+        ? prevDec || { totalInvestment: 0, totalExpense: 0 }
+        : series.find((m) => m.month === prevMonthNum) || { totalInvestment: 0, totalExpense: 0 };
     const monthsWithData = series.filter(
       (m) => (m.totalInvestment || 0) > 0 || (m.totalExpense || 0) > 0
     );
