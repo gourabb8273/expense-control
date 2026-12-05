@@ -298,12 +298,21 @@ function BalanceSheetSection({ year, month, onSaved, onMetaChange, tagsRefreshKe
     setSaving(true);
     setError('');
     try {
-      await api.put('/balance-sheet', {
+      const sentAssets = assets.filter((a) => (a.name || '').trim());
+      const res = await api.put('/balance-sheet', {
         year,
         month,
-        assets: assets.filter((a) => (a.name || '').trim()),
+        assets: sentAssets,
         debts: debts.filter((d) => (d.name || '').trim()),
       });
+      // If the server is still running older code it silently drops "Invested": tell the user instead of losing it quietly
+      const sentInvested = sentAssets.some((a) => Number(a.invested) > 0);
+      const keptInvested = (res.data?.assets || []).some((a) => Number(a.invested) > 0);
+      if (sentInvested && !keptInvested) {
+        setError(
+          'Saved, but the server did not store the “Invested” amounts. The backend is still running older code: restart it (or redeploy) and save again.'
+        );
+      }
       setSaved(true);
       setCarriedFrom(null);
       setSavedAt(new Date().toISOString());
