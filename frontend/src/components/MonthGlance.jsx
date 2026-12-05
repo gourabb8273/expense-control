@@ -22,9 +22,12 @@ export default function MonthGlance({ year, month, inflow, expense, investment, 
 
   const prevExp = trend.exp.length > 1 ? trend.exp[trend.exp.length - 2] : null;
   const expDelta = prevExp ? Math.round(((expense - prevExp) / prevExp) * 100) : null;
-  // exact to one decimal, e.g. 47.1%
-  const savingsRate = inflow > 0 ? Math.round(((inflow - expense) / inflow) * 1000) / 10 : null;
-  const investRate = inflow > 0 ? Math.round((investment / inflow) * 1000) / 10 : null;
+  // exact to one decimal, e.g. 10.8%
+  const pctOf = (v) => (inflow > 0 ? Math.round((v / inflow) * 1000) / 10 : null);
+  // "Saved" = money put into investments, as a share of inflow
+  const investRate = pctOf(investment);
+  const outflow = expense + investment;
+  const prevInv = trend.inv.length > 1 ? trend.inv[trend.inv.length - 2] : null;
 
   let tone = 'good';
   if (!inflow) tone = 'neutral';
@@ -54,8 +57,8 @@ export default function MonthGlance({ year, month, inflow, expense, investment, 
             <span className="glance-sub">Add this month’s inflow to see what’s left</span>
           )}
         </div>
-        {savingsRate != null && (
-          <div className="glance-ring" title="Savings rate: (inflow − expense) ÷ inflow">
+        {investRate != null && (
+          <div className="glance-ring" title="Saved = invested ÷ inflow">
             <svg viewBox="0 0 44 44" width="64" height="64" aria-hidden="true">
               <circle cx="22" cy="22" r="18" className="ring-track" />
               <circle
@@ -63,11 +66,11 @@ export default function MonthGlance({ year, month, inflow, expense, investment, 
                 cy="22"
                 r="18"
                 className="ring-fill"
-                strokeDasharray={`${Math.max(0, Math.min(100, savingsRate)) * 1.131} 200`}
+                strokeDasharray={`${Math.max(0, Math.min(100, investRate)) * 1.131} 200`}
                 transform="rotate(-90 22 22)"
               />
             </svg>
-            <span className="glance-ring-val">{savingsRate}%</span>
+            <span className="glance-ring-val">{investRate}%</span>
             <span className="glance-ring-label">saved</span>
           </div>
         )}
@@ -84,29 +87,44 @@ export default function MonthGlance({ year, month, inflow, expense, investment, 
         </div>
       )}
 
-      <div className="glance-tiles">
+      <div className="glance-tiles glance-tiles-4">
+        <div className="glance-tile">
+          <span className="glance-tile-label">Inflow</span>
+          <span className="glance-tile-val inflow">{inflow ? (hideAmounts ? inr(inflow) : compact(inflow)) : '—'}</span>
+          <span className="glance-tile-delta neutral">{inflow > 0 ? 'came in' : 'not set'}</span>
+        </div>
+        <div className="glance-tile">
+          <span className="glance-tile-label">Outflow</span>
+          <span className="glance-tile-val outflow">{hideAmounts ? inr(outflow) : compact(outflow)}</span>
+          <span className="glance-tile-delta neutral">{inflow > 0 ? `${pctOf(outflow)}% of inflow` : 'spent + invested'}</span>
+        </div>
         <div className="glance-tile">
           <span className="glance-tile-label">Spent</span>
           <span className="glance-tile-val expense">{hideAmounts ? inr(expense) : compact(expense)}</span>
-          {expDelta != null && (
-            <span className={`glance-tile-delta ${expDelta > 0 ? 'up' : 'down'}`}>
-              {expDelta > 0 ? '▲' : '▼'} {Math.abs(expDelta)}% vs {trend.labels[trend.labels.length - 2]}
-            </span>
-          )}
+          <span className="glance-tile-delta neutral">
+            {inflow > 0 ? `${pctOf(expense)}% of inflow` : ''}
+            {expDelta != null && (
+              <em className={expDelta > 0 ? 'up' : 'down'}>
+                {' '}
+                · {expDelta > 0 ? '▲' : '▼'} {Math.abs(expDelta)}% vs {trend.labels[trend.labels.length - 2]}
+              </em>
+            )}
+          </span>
           <Sparkline values={trend.exp} color="#f97316" />
         </div>
         <div className="glance-tile">
-          <span className="glance-tile-label">Invested</span>
+          <span className="glance-tile-label">Invested (saved)</span>
           <span className="glance-tile-val invest">{hideAmounts ? inr(investment) : compact(investment)}</span>
-          {investRate != null && <span className="glance-tile-delta neutral">{investRate}% of inflow</span>}
-          <Sparkline values={trend.inv} color="#22c55e" />
-        </div>
-        <div className="glance-tile">
-          <span className="glance-tile-label">Inflow</span>
-          <span className="glance-tile-val inflow">{hideAmounts ? inr(inflow) : compact(inflow)}</span>
           <span className="glance-tile-delta neutral">
-            {inflow > 0 ? `${Math.round(((expense + investment) / inflow) * 100)}% used` : 'not set'}
+            {investRate != null ? `${investRate}% of inflow` : ''}
+            {prevInv != null && prevInv > 0 && investment !== prevInv && (
+              <em className={investment > prevInv ? 'down' : 'up'}>
+                {' '}
+                · {investment > prevInv ? '▲' : '▼'} {Math.abs(Math.round(((investment - prevInv) / prevInv) * 100))}% vs {trend.labels[trend.labels.length - 2]}
+              </em>
+            )}
           </span>
+          <Sparkline values={trend.inv} color="#22c55e" />
         </div>
       </div>
     </section>

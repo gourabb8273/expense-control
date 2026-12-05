@@ -2809,3 +2809,31 @@ body.sheet-open {
     gap: 0.15rem;
   }
 }
+
+/* Left-in card: 2 × 2 tiles (Inflow, Outflow, Spent, Invested) */
+.glance-tiles.glance-tiles-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 900px) {
+  .glance-tiles.glance-tiles-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.glance-tile-val.outflow {
+  color: #f87171;
+}
+[data-theme='light'] .glance-tile-val.outflow {
+  color: #dc2626;
+}
+.glance-tile-delta {
+  white-space: normal;
+}
+.glance-tile-delta em {
+  font-style: normal;
+}
+.glance-tile-delta em.up {
+  color: var(--bad);
+}
+.glance-tile-delta em.down {
+  color: var(--good);
+}
