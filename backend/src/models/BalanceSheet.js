@@ -4,6 +4,8 @@ const lineItemSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     value: { type: Number, required: true, min: 0 },
+    // Optional: amount you put in (assets only). Missing = same as value. Older records are unaffected.
+    invested: { type: Number, min: 0 },
     tag: { type: String, trim: true, default: '' },
   },
   { _id: false }

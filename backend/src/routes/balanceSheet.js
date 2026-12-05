@@ -20,11 +20,16 @@ function getPreviousMonth(year, month) {
 function cloneLines(lines) {
   if (!Array.isArray(lines)) return [];
   return lines
-    .map((i) => ({
-      name: String(i.name || '').trim(),
-      value: Math.max(0, Number(i.value) || 0),
-      tag: String(i.tag || '').trim(),
-    }))
+    .map((i) => {
+      const line = {
+        name: String(i.name || '').trim(),
+        value: Math.max(0, Number(i.value) || 0),
+        tag: String(i.tag || '').trim(),
+      };
+      const inv = Number(i.invested);
+      if (i.invested != null && Number.isFinite(inv) && inv > 0) line.invested = inv;
+      return line;
+    })
     .filter((i) => i.name);
 }
 
@@ -166,11 +171,17 @@ router.put('/', async (req, res) => {
       { userId, year, month },
       {
         assets: assetsList
-          .map((a) => ({
-            name: String(a.name || '').trim(),
-            value: Number(a.value) || 0,
-            tag: String(a.tag || '').trim(),
-          }))
+          .map((a) => {
+            const line = {
+              name: String(a.name || '').trim(),
+              value: Number(a.value) || 0,
+              tag: String(a.tag || '').trim(),
+            };
+            // Optional "invested" amount; left out when empty so it falls back to the current value
+            const inv = Number(a.invested);
+            if (a.invested != null && a.invested !== '' && Number.isFinite(inv) && inv > 0) line.invested = inv;
+            return line;
+          })
           .filter((a) => a.name),
         debts: debtsList
           .map((d) => ({

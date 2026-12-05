@@ -18,11 +18,16 @@ const MONTH_NAMES = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug',
 const PIE_COLORS = ['#22c55e', '#3b82f6', '#f97316', '#a855f7', '#ec4899', '#eab308', '#0ea5e9', '#14b8a6'];
 
 function cloneItems(list) {
-  return (list || []).map((i) => ({
-    name: i.name ?? '',
-    value: Number(i.value) || 0,
-    tag: i.tag ?? '',
-  }));
+  return (list || []).map((i) => {
+    const item = {
+      name: i.name ?? '',
+      value: Number(i.value) || 0,
+      tag: i.tag ?? '',
+    };
+    // Optional invested amount (assets). Empty = treated as the same as current value.
+    if (Number(i.invested) > 0) item.invested = Number(i.invested);
+    return item;
+  });
 }
 
 function TagField({ value, options, onChange, placeholder }) {
@@ -63,9 +68,10 @@ function BalanceSheetLineRow({
   onUpdate,
   onRemove,
   namePlaceholder,
+  showInvested = false,
 }) {
   return (
-    <div className="balance-sheet-row">
+    <div className={`balance-sheet-row${showInvested ? ' has-invested' : ''}`}>
       <div className="bs-field bs-field-name">
         <span className="bs-field-label">Line item</span>
         <input
@@ -84,7 +90,7 @@ function BalanceSheetLineRow({
         placeholder="Tag"
       />
       <div className="bs-field bs-field-value">
-        <span className="bs-field-label">Value (₹)</span>
+        <span className="bs-field-label">{showInvested ? 'Current value (₹)' : 'Value (₹)'}</span>
         <PrivacyAmountInput
           className="bs-field-value-input"
           min="0"
@@ -96,6 +102,21 @@ function BalanceSheetLineRow({
           aria-label="Value in rupees"
         />
       </div>
+      {showInvested && (
+        <div className="bs-field bs-field-invested">
+          <span className="bs-field-label">Invested (₹)</span>
+          <PrivacyAmountInput
+            className="bs-field-value-input"
+            min="0"
+            step="1"
+            inputMode="numeric"
+            value={item.invested || ''}
+            onChange={(e) => onUpdate(index, 'invested', e.target.value)}
+            placeholder={item.value ? `${Number(item.value).toLocaleString('en-IN')} (same)` : 'Same as value'}
+            aria-label="Invested amount in rupees (optional)"
+          />
+        </div>
+      )}
       <button
         type="button"
         className="link-btn danger small bs-field-remove"
@@ -197,6 +218,8 @@ function BalanceSheetSection({ year, month, onSaved, onMetaChange, tagsRefreshKe
   }, [year, month, tagsRefreshKey]);
 
   const totalAssets = assets.reduce((s, i) => s + (Number(i.value) || 0), 0);
+  // Invested falls back to current value when not entered
+  const totalInvested = assets.reduce((s, i) => s + (Number(i.invested) > 0 ? Number(i.invested) : Number(i.value) || 0), 0);
   const totalDebts = debts.reduce((s, i) => s + (Number(i.value) || 0), 0);
   const netWorth = totalAssets - totalDebts;
 
@@ -253,12 +276,18 @@ function BalanceSheetSection({ year, month, onSaved, onMetaChange, tagsRefreshKe
 
   const updateAsset = (index, field, val) => {
     const next = [...assets];
-    next[index] = { ...next[index], [field]: field === 'value' ? Number(val) || 0 : val };
+    next[index] = {
+      ...next[index],
+      [field]: field === 'value' ? Number(val) || 0 : field === 'invested' ? (Number(val) > 0 ? Number(val) : undefined) : val,
+    };
     setAssets(next);
   };
   const updateDebt = (index, field, val) => {
     const next = [...debts];
-    next[index] = { ...next[index], [field]: field === 'value' ? Number(val) || 0 : val };
+    next[index] = {
+      ...next[index],
+      [field]: field === 'value' ? Number(val) || 0 : field === 'invested' ? (Number(val) > 0 ? Number(val) : undefined) : val,
+    };
     setDebts(next);
   };
 
@@ -349,6 +378,7 @@ function BalanceSheetSection({ year, month, onSaved, onMetaChange, tagsRefreshKe
                       onUpdate={updateAsset}
                       onRemove={removeAsset}
                       namePlaceholder="e.g. Gold coin 2gm 22k"
+                      showInvested
                     />
                   ))}
                   <button type="button" className="ghost-btn small" onClick={addAsset}>+ Add asset</button>
@@ -356,6 +386,16 @@ function BalanceSheetSection({ year, month, onSaved, onMetaChange, tagsRefreshKe
                     <span>Total assets</span>
                     <strong>{inr(totalAssets)}</strong>
                   </div>
+                  {totalAssets > 0 && (
+                    <div className={`bs-gain-line ${totalAssets - totalInvested >= 0 ? 'up' : 'down'}`}>
+                      <span>Invested {inr(totalInvested)}</span>
+                      <strong>
+                        {totalAssets - totalInvested >= 0 ? '▲ ' : '▼ '}
+                        {inr(Math.abs(totalAssets - totalInvested))}
+                        {totalInvested > 0 && ` (${(((totalAssets - totalInvested) / totalInvested) * 100).toFixed(1)}%)`}
+                      </strong>
+                    </div>
+                  )}
                 </div>
                 <div className="balance-sheet-column">
                   <h3>Debts / Liabilities</h3>

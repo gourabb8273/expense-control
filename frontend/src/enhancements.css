@@ -2656,3 +2656,156 @@ body.sheet-open {
   color: #4ade80;
   font-weight: 600;
 }
+
+/* ---------- Invested vs current value ---------- */
+.bs-field-invested .bs-field-label::after {
+  content: ' · optional';
+  font-weight: 400;
+  opacity: 0.7;
+}
+.bs-gain-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  padding: 0.25rem 0 0.4rem;
+}
+.bs-gain-line.up strong {
+  color: #4ade80;
+}
+.bs-gain-line.down strong {
+  color: #fb7185;
+}
+.ag-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+.ag-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.ag-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.88rem;
+}
+.ag-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 650;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ag-name i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex: 0 0 auto;
+}
+.ag-pct {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ag-pct.up,
+.ag-vals em.up {
+  color: #4ade80;
+}
+.ag-pct.down,
+.ag-vals em.down {
+  color: #fb7185;
+}
+[data-theme='light'] .ag-pct.up,
+[data-theme='light'] .ag-vals em.up {
+  color: #15803d;
+}
+.ag-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ag-bar {
+  display: block;
+  height: 7px;
+  border-radius: 999px;
+  min-width: 3px;
+}
+.ag-bar.inv {
+  background: #64748b;
+  opacity: 0.7;
+}
+.ag-vals {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.ag-vals b {
+  color: var(--text);
+}
+.ag-vals em {
+  font-style: normal;
+  font-weight: 700;
+}
+.ag-month-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.bs-hero-growth {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.65rem;
+  background: var(--kpi-bg);
+  border: 1px solid var(--kpi-border);
+}
+.bs-hero-growth b.up {
+  color: #4ade80;
+}
+.bs-hero-growth b.down {
+  color: #fb7185;
+}
+/* Asset rows: Current value + Invested side by side */
+.balance-sheet-row.has-invested {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.8fr) minmax(0, 0.7fr) minmax(0, 0.7fr) auto;
+}
+.bs-field-invested .bs-field-value-input::placeholder {
+  font-size: 0.8em;
+}
+/* Small labels so "current" vs "invested" is always clear */
+.balance-sheet-row.has-invested .bs-field-value .bs-field-label,
+.balance-sheet-row.has-invested .bs-field-invested .bs-field-label {
+  display: block;
+  font-size: 0.64rem;
+  color: var(--text-muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+@media (max-width: 640px) {
+  .balance-sheet-row.has-invested {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name name remove'
+      'tag tag .'
+      'value invested .';
+  }
+  .balance-sheet-row.has-invested .bs-field-invested {
+    grid-area: invested;
+  }
+  .balance-sheet-row.has-invested .bs-field-value,
+  .balance-sheet-row.has-invested .bs-field-invested {
+    gap: 0.15rem;
+  }
+}

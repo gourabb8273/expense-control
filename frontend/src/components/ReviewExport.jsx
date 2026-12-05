@@ -22,22 +22,37 @@ function inlineSvgStyles(root) {
     restore.forEach(([el, prev]) => (prev == null ? el.removeAttribute('style') : el.setAttribute('style', prev)));
 }
 
-async function snapshot(el) {
+// Every block of the review, in reading order. Each is captured on its own so no card is ever split.
+const BLOCKS =
+  '.review-hero, .review-grid, .review-cards > .card, .review-details-title, .review-details .vx-grid > .card, .rd-foot';
+
+// Phones (iOS especially) can't draw canvases much bigger than ~16M pixels
+const MAX_AREA = 15e6;
+
+async function captureBlocks(root) {
   const { default: html2canvas } = await import('html2canvas');
-  const undo = inlineSvgStyles(el);
+  const bg = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#020617';
+  const undo = inlineSvgStyles(root);
+  const scale = Math.min(2, window.devicePixelRatio || 1.5);
+  const rootW = root.getBoundingClientRect().width;
+  const blocks = Array.from(root.querySelectorAll(BLOCKS)).filter((el) => el.offsetHeight > 0);
+  const shots = [];
   try {
-    const bg = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#020617';
-    return await html2canvas(el, {
-      backgroundColor: bg,
-      scale: Math.min(2, window.devicePixelRatio || 1.5),
-      useCORS: true,
-      windowWidth: el.scrollWidth,
-      ignoreElements: (node) =>
-        node.classList?.contains('review-export-bar') || node.matches?.('.review-hero > button') || node.dataset?.html2canvasIgnore != null,
-    });
+    for (const el of blocks) {
+      const c = await html2canvas(el, {
+        backgroundColor: bg,
+        scale,
+        useCORS: true,
+        scrollX: 0,
+        scrollY: -window.scrollY,
+        ignoreElements: (node) => node.matches?.('.review-hero > button') || node.dataset?.html2canvasIgnore != null,
+      });
+      shots.push({ canvas: c, widthFrac: Math.min(1, el.getBoundingClientRect().width / rootW) });
+    }
   } finally {
     undo();
   }
+  return { shots, bg, scale, rootW };
 }
 
 function download(blob, name) {
@@ -62,8 +77,26 @@ export default function ReviewExport({ targetRef, year }) {
     if (!targetRef.current) return;
     setBusy('image');
     try {
-      const canvas = await snapshot(targetRef.current);
-      const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+      const { shots, bg, scale, rootW } = await captureBlocks(targetRef.current);
+      const gap = Math.round(12 * scale);
+      let W = Math.round(rootW * scale);
+      let H = shots.reduce((h, s2) => h + s2.canvas.height + gap, gap);
+      // Shrink the final image if it would be too big for the phone to draw
+      const k = Math.min(1, Math.sqrt(MAX_AREA / (W * H)), 30000 / H);
+      W = Math.round(W * k);
+      H = Math.round(H * k);
+      const out = document.createElement('canvas');
+      out.width = W;
+      out.height = H;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+      let y = gap * k;
+      shots.forEach(({ canvas: c }) => {
+        ctx.drawImage(c, 0, y, c.width * k, c.height * k);
+        y += (c.height + gap) * k;
+      });
+      const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
       const file = new File([blob], `${year}-full-review.png`, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
         try {
@@ -87,27 +120,65 @@ export default function ReviewExport({ targetRef, year }) {
     if (!targetRef.current) return;
     setBusy('pdf');
     try {
-      const canvas = await snapshot(targetRef.current);
+      const { shots, bg } = await captureBlocks(targetRef.current);
       const { jsPDF } = await import('jspdf');
       const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
       const pageW = pdf.internal.pageSize.getWidth();
       const pageH = pdf.internal.pageSize.getHeight();
-      const margin = 18;
-      const imgW = pageW - margin * 2;
-      const pxPerPt = canvas.width / imgW;
-      const sliceH = Math.floor((pageH - margin * 2) * pxPerPt);
-      const bg = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#020617';
-      for (let y = 0, page = 0; y < canvas.height; y += sliceH, page += 1) {
-        const h = Math.min(sliceH, canvas.height - y);
-        const part = document.createElement('canvas');
-        part.width = canvas.width;
-        part.height = h;
-        part.getContext('2d').drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
-        if (page > 0) pdf.addPage();
+      const margin = 20;
+      const usableW = pageW - margin * 2;
+      const usableH = pageH - margin * 2;
+      const gap = 10;
+      const paint = () => {
         pdf.setFillColor(bg);
         pdf.rect(0, 0, pageW, pageH, 'F');
-        pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, imgW, h / pxPerPt);
-      }
+      };
+      paint();
+      let y = margin;
+      shots.forEach(({ canvas: c, widthFrac }) => {
+        // Narrow cards keep their proportion of the page; wide ones use the full width
+        let w = usableW * (widthFrac > 0.6 ? 1 : Math.max(widthFrac, 0.5));
+        let ptPerPx = w / c.width;
+        let h = c.height * ptPerPx;
+        // A card a bit taller than a page is shrunk to fit on one page instead of being split
+        if (h > usableH && h <= usableH * 1.9) {
+          ptPerPx = usableH / c.height;
+          w = c.width * ptPerPx;
+          h = usableH;
+        }
+        if (h <= usableH) {
+          // Whole card on one page: start a new page if it doesn't fit
+          if (y + h > pageH - margin) {
+            pdf.addPage();
+            paint();
+            y = margin;
+          }
+          pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', margin + (usableW - w) / 2, y, w, h);
+          y += h + gap;
+        } else {
+          // Taller than a page (rare): split it across pages
+          let srcY = 0;
+          if (y > margin) {
+            pdf.addPage();
+            paint();
+            y = margin;
+          }
+          while (srcY < c.height) {
+            const slicePx = Math.min(c.height - srcY, Math.floor(usableH / ptPerPx));
+            const part = document.createElement('canvas');
+            part.width = c.width;
+            part.height = slicePx;
+            part.getContext('2d').drawImage(c, 0, srcY, c.width, slicePx, 0, 0, c.width, slicePx);
+            pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, w, slicePx * ptPerPx);
+            srcY += slicePx;
+            if (srcY < c.height) {
+              pdf.addPage();
+              paint();
+            }
+            y = margin + slicePx * ptPerPx + gap;
+          }
+        }
+      });
       pdf.save(`${year}-full-review.pdf`);
       toast.success('Full review saved as PDF');
     } catch (err) {

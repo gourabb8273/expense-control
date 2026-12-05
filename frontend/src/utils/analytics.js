@@ -294,3 +294,32 @@ export function splitPendingRecurring(pending, transactions) {
   });
   return { pending: still, covered };
 }
+
+/** Invested amount of a balance-sheet asset line; falls back to the current value when not entered. */
+export function investedOf(item) {
+  const inv = Number(item?.invested);
+  return inv > 0 ? inv : Number(item?.value) || 0;
+}
+
+/** Current vs invested totals for a list of asset lines. */
+export function assetGrowth(assets = []) {
+  const current = assets.reduce((s, a) => s + (Number(a.value) || 0), 0);
+  const invested = assets.reduce((s, a) => s + investedOf(a), 0);
+  const gain = current - invested;
+  return { current, invested, gain, pct: invested > 0 ? (gain / invested) * 100 : 0, hasInvested: assets.some((a) => Number(a.invested) > 0) };
+}
+
+/** Rows grouped by tag or line name: { name, value (current), invested, gain, pct }. */
+export function assetGrowthBy(assets = [], key = 'tag') {
+  const map = new Map();
+  assets.forEach((a) => {
+    const k = (key === 'tag' ? String(a.tag || '').trim() || 'Untagged' : String(a.name || '').trim()) || 'Other';
+    const row = map.get(k) || { name: k, value: 0, invested: 0 };
+    row.value += Number(a.value) || 0;
+    row.invested += investedOf(a);
+    map.set(k, row);
+  });
+  return Array.from(map.values())
+    .map((r) => ({ ...r, gain: r.value - r.invested, pct: r.invested > 0 ? ((r.value - r.invested) / r.invested) * 100 : 0 }))
+    .sort((a, b) => b.value - a.value);
+}

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 import { useFormatMoney } from '../utils/formatMoney';
-import { MONTH_LABELS, colorFor } from '../utils/analytics';
+import { MONTH_LABELS, assetGrowth, colorFor } from '../utils/analytics';
+import { AssetGrowthCard, AssetGrowthTrend } from './AssetGrowth';
 import { VxCard, Segmented, EmptyChart, Loading } from './charts/ChartKit';
 import { CompareBars, MonthBars } from './charts/BarCharts';
 import NetWorthTrend from './NetWorthTrend';
@@ -132,6 +133,20 @@ export default function BalanceView({ year, month, refreshKey, tagsRefreshKey, o
             <Delta v={d(now?.totalDebts, before?.totalDebts)} invert label={`vs ${prevLabel}`} />
           </div>
         </div>
+        {now && now.totalAssets > 0 && (() => {
+          const g = assetGrowth(now.assets);
+          return (
+            <div className="bs-hero-growth">
+              <span>
+                Invested {hideAmounts ? '' : compact(g.invested)} → now {hideAmounts ? '' : compact(g.current)}
+              </span>
+              <b className={g.gain >= 0 ? 'up' : 'down'}>
+                {g.gain >= 0 ? '▲' : '▼'} {hideAmounts ? '' : `${compact(Math.abs(g.gain))} `}({g.gain >= 0 ? '+' : '−'}
+                {Math.abs(g.pct).toFixed(1)}%)
+              </b>
+            </div>
+          );
+        })()}
         {now && now.totalAssets > 0 && (
           <div className="bs-ratio" title="Debts as a share of assets">
             <span className="bs-ratio-bar">
@@ -188,6 +203,11 @@ export default function BalanceView({ year, month, refreshKey, tagsRefreshKey, o
             <EmptyChart text={`No ${side} recorded for this month.`} />
           )}
         </VxCard>
+
+        {now && (now.assets || []).length > 0 && (
+          <AssetGrowthCard assets={now.assets} title={`Invested vs current value · ${MONTH_LABELS[month - 1]} ${year}`} />
+        )}
+        {rows && <AssetGrowthTrend byMonth={rows.map((r) => (r && (r.totalAssets || r.totalDebts) ? r : null))} stop={stop || 12} title={`Invested vs current · ${year}`} />}
 
         <VxCard title={side === 'assets' ? 'What you own, by tag' : 'What you owe, by tag'} subtitle={`Marker = ${prevLabel}`}>
           {tagRows.length ? (
