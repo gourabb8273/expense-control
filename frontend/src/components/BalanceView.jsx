@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../services/api';
 import { useFormatMoney } from '../utils/formatMoney';
-import { MONTH_LABELS, assetGrowth, colorFor } from '../utils/analytics';
-import { AssetGrowthCard, AssetGrowthTrend } from './AssetGrowth';
+import { MONTH_LABELS, assetGrowth, colorFor, liquiditySplit } from '../utils/analytics';
+import { AssetGrowthCard, AssetGrowthTrend, LiquidityCard } from './AssetGrowth';
 import { VxCard, Segmented, EmptyChart, Loading } from './charts/ChartKit';
 import { CompareBars, MonthBars } from './charts/BarCharts';
 import NetWorthTrend from './NetWorthTrend';
@@ -147,6 +147,18 @@ export default function BalanceView({ year, month, refreshKey, tagsRefreshKey, o
             </div>
           );
         })()}
+        {now && now.totalAssets > 0 && (() => {
+          const lq = liquiditySplit(now.assets);
+          return (
+            <div className="bs-hero-growth bs-hero-liquid">
+              <span>
+                💧 Liquid {hideAmounts ? `${Math.round(lq.liquidPct)}%` : compact(lq.liquid)} · 🔒 Locked{' '}
+                {hideAmounts ? `${Math.round(100 - lq.liquidPct)}%` : compact(lq.locked)}
+              </span>
+              <b>{Math.round(lq.liquidPct)}% liquid</b>
+            </div>
+          );
+        })()}
         {now && now.totalAssets > 0 && (
           <div className="bs-ratio" title="Debts as a share of assets">
             <span className="bs-ratio-bar">
@@ -204,6 +216,9 @@ export default function BalanceView({ year, month, refreshKey, tagsRefreshKey, o
           )}
         </VxCard>
 
+        {now && (now.assets || []).length > 0 && (
+          <LiquidityCard assets={now.assets} debts={now.totalDebts} title={`Liquid vs locked · ${MONTH_LABELS[month - 1]} ${year}`} />
+        )}
         {now && (now.assets || []).length > 0 && (
           <AssetGrowthCard assets={now.assets} title={`Invested vs current value · ${MONTH_LABELS[month - 1]} ${year}`} />
         )}

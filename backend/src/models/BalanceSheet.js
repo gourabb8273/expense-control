@@ -6,6 +6,8 @@ const lineItemSchema = new mongoose.Schema(
     value: { type: Number, required: true, min: 0 },
     // Optional: amount you put in (assets only). Missing = same as value. Older records are unaffected.
     invested: { type: Number, min: 0 },
+    // Optional (assets): true = can be withdrawn easily, false = locked (PPF, EPF…). Missing = app guesses from the name/tag.
+    liquid: { type: Boolean },
     tag: { type: String, trim: true, default: '' },
   },
   { _id: false }

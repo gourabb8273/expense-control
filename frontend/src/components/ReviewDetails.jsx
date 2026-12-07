@@ -5,7 +5,7 @@ import { MONTH_LABELS, TYPE_COLORS, colorFor, sumBy, totalsByKey, txDay } from '
 import { VxCard, Segmented, EmptyChart, Loading } from './charts/ChartKit';
 import { CompareBars, MonthBars } from './charts/BarCharts';
 import NetWorthTrend from './NetWorthTrend';
-import { AssetGrowthCard, AssetGrowthTrend } from './AssetGrowth';
+import { AssetGrowthCard, AssetGrowthTrend, LiquidityCard } from './AssetGrowth';
 
 /** Read-only: the year's entries, inflow, balance sheets, and last year's category totals. */
 function useReviewData(year) {
@@ -234,6 +234,9 @@ export default function ReviewDetails({ year }) {
           </VxCard>
         )}
 
+        {nwRows && nwStory && (nwStory.b.assets || []).length > 0 && (
+          <LiquidityCard assets={nwStory.b.assets} debts={nwStory.b.totalDebts} title="Liquid vs locked (latest)" />
+        )}
         {nwRows && nwStory && (nwStory.b.assets || []).length > 0 && (
           <AssetGrowthCard assets={nwStory.b.assets} title="How your assets grew vs what you put in" />
         )}

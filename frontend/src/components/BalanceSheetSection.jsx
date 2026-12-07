@@ -11,6 +11,7 @@ import { aggregateByTag } from '../utils/aggregateByTag';
 import { formatSharePct } from '../utils/formatSharePct';
 import PrivacyAmountInput from './PrivacyAmountInput';
 import { useFormatMoney } from '../utils/formatMoney';
+import { guessLiquid, isLiquid, liquiditySplit } from '../utils/analytics';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -26,6 +27,7 @@ function cloneItems(list) {
     };
     // Optional invested amount (assets). Empty = treated as the same as current value.
     if (Number(i.invested) > 0) item.invested = Number(i.invested);
+    if (typeof i.liquid === 'boolean') item.liquid = i.liquid;
     return item;
   });
 }
@@ -102,6 +104,17 @@ function BalanceSheetLineRow({
           aria-label="Value in rupees"
         />
       </div>
+      {showInvested && (
+        <button
+          type="button"
+          className={`bs-liquid-toggle ${isLiquid(item) ? 'is-liquid' : 'is-locked'}${typeof item.liquid === 'boolean' ? '' : ' is-guess'}`}
+          onClick={() => onUpdate(index, 'liquid', !isLiquid(item))}
+          title={`${isLiquid(item) ? 'Liquid: can be withdrawn easily' : 'Locked: not easy to withdraw (e.g. PPF, EPF)'}${typeof item.liquid === 'boolean' ? '' : ' · guessed from the name, tap to change'}`}
+          aria-pressed={isLiquid(item)}
+        >
+          {isLiquid(item) ? '💧 Liquid' : '🔒 Locked'}
+        </button>
+      )}
       {showInvested && (
         <div className="bs-field bs-field-invested">
           <span className="bs-field-label">Invested (₹)</span>
@@ -280,6 +293,8 @@ function BalanceSheetSection({ year, month, onSaved, onMetaChange, tagsRefreshKe
       ...next[index],
       [field]: field === 'value' ? Number(val) || 0 : field === 'invested' ? (Number(val) > 0 ? Number(val) : undefined) : val,
     };
+    // Tapping back to the guessed value clears the flag, so the line keeps following the name/tag guess
+    if (field === 'liquid' && val === guessLiquid(next[index])) delete next[index].liquid;
     setAssets(next);
   };
   const updateDebt = (index, field, val) => {
@@ -395,6 +410,15 @@ function BalanceSheetSection({ year, month, onSaved, onMetaChange, tagsRefreshKe
                     <span>Total assets</span>
                     <strong>{inr(totalAssets)}</strong>
                   </div>
+                  {totalAssets > 0 && (() => {
+                    const lq = liquiditySplit(assets);
+                    return (
+                      <div className="bs-liquid-line">
+                        <span>💧 Liquid {inr(lq.liquid)} ({Math.round(lq.liquidPct)}%)</span>
+                        <span>🔒 Locked {inr(lq.locked)}</span>
+                      </div>
+                    );
+                  })()}
                   {totalAssets > 0 && (
                     <div className={`bs-gain-line ${totalAssets - totalInvested >= 0 ? 'up' : 'down'}`}>
                       <span>Invested {inr(totalInvested)}</span>

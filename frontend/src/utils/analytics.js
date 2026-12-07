@@ -323,3 +323,28 @@ export function assetGrowthBy(assets = [], key = 'tag') {
     .map((r) => ({ ...r, gain: r.value - r.invested, pct: r.invested > 0 ? ((r.value - r.invested) / r.invested) * 100 : 0 }))
     .sort((a, b) => b.value - a.value);
 }
+
+// Usually locked-in: retirement/provident funds, property, insurance-linked, small-savings schemes
+const LOCKED_HINT = /\b(ppf|epf|vpf|pf|nps|provident|gratuity|superannuation|sukanya|ssy|scss|nsc|kvp|ulip|lic|insurance|endowment|property|real ?estate|house|flat|land|plot|apartment|elss|lock.?in)\b/i;
+
+/** Guess when the user hasn't said: true = liquid. */
+export function guessLiquid(item) {
+  return !LOCKED_HINT.test(`${item?.name || ''} ${item?.tag || ''}`);
+}
+
+/** Liquid = can be turned into cash easily. Uses the saved flag, otherwise the guess. */
+export function isLiquid(item) {
+  return typeof item?.liquid === 'boolean' ? item.liquid : guessLiquid(item);
+}
+
+export function liquiditySplit(assets = []) {
+  let liquid = 0;
+  let locked = 0;
+  assets.forEach((a) => {
+    const v = Number(a.value) || 0;
+    if (isLiquid(a)) liquid += v;
+    else locked += v;
+  });
+  const total = liquid + locked;
+  return { liquid, locked, total, liquidPct: total > 0 ? (liquid / total) * 100 : 0 };
+}

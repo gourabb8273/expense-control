@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useFormatMoney } from '../utils/formatMoney';
-import { MONTH_LABELS, assetGrowth, assetGrowthBy, colorFor } from '../utils/analytics';
+import { MONTH_LABELS, assetGrowth, assetGrowthBy, colorFor, isLiquid, liquiditySplit } from '../utils/analytics';
 import { VxCard, Segmented, Legend, EmptyChart } from './charts/ChartKit';
 import { niceFloor } from './charts/chartUtils';
 import LineAreaChart from './charts/LineAreaChart';
@@ -111,6 +111,64 @@ export function AssetGrowthTrend({ byMonth, stop = 12, title, collapseId }) {
           ) : null
         )}
       </div>
+    </VxCard>
+  );
+}
+
+/** How much of your assets you could get to quickly (liquid) vs locked-in (PPF, EPF, property…). */
+export function LiquidityCard({ assets, debts = 0, title, collapseId }) {
+  const { inr, compact, hideAmounts } = useFormatMoney();
+  const fmt = (v) => inr(Math.round(v));
+  const lq = liquiditySplit(assets);
+  const liquidItems = assets.filter((a) => isLiquid(a) && Number(a.value) > 0).sort((a, b) => b.value - a.value);
+  const lockedItems = assets.filter((a) => !isLiquid(a) && Number(a.value) > 0).sort((a, b) => b.value - a.value);
+  if (!lq.total) return null;
+  const liquidNet = lq.liquid - debts;
+  return (
+    <VxCard
+      collapseId={collapseId}
+      title={title || 'Liquid vs locked'}
+      subtitle={
+        hideAmounts
+          ? `${Math.round(lq.liquidPct)}% of assets are liquid`
+          : `${compact(lq.liquid)} of ${compact(lq.total)} is liquid (${Math.round(lq.liquidPct)}%)`
+      }
+      wide
+    >
+      <div className="flow-bar">
+        <span className="flow-seg is-active" style={{ width: `${lq.liquidPct}%`, background: '#06b6d4' }} />
+        <span className="flow-seg is-active" style={{ width: `${100 - lq.liquidPct}%`, background: '#a855f7' }} />
+      </div>
+      <div className="lq-cols">
+        <div>
+          <h4 className="lq-head liquid">💧 Liquid · {hideAmounts ? `${Math.round(lq.liquidPct)}%` : compact(lq.liquid)}</h4>
+          <ul className="lq-list">
+            {liquidItems.map((a) => (
+              <li key={`l-${a.name}`}>
+                <span>{a.name}</span>
+                <b>{fmt(a.value)}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h4 className="lq-head locked">🔒 Locked · {hideAmounts ? `${Math.round(100 - lq.liquidPct)}%` : compact(lq.locked)}</h4>
+          <ul className="lq-list">
+            {lockedItems.map((a) => (
+              <li key={`k-${a.name}`}>
+                <span>{a.name}</span>
+                <b>{fmt(a.value)}</b>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+      {debts > 0 && !hideAmounts && (
+        <p className="vx-hint">
+          Liquid minus debts: <b className={liquidNet >= 0 ? 'lq-good' : 'lq-bad'}>{fmt(liquidNet)}</b> (what you could free up today after clearing all debts)
+        </p>
+      )}
+      <p className="vx-hint">Mark each asset 💧 Liquid or 🔒 Locked in the balance sheet. PPF, EPF, NPS, property etc. are guessed as locked.</p>
     </VxCard>
   );
 }

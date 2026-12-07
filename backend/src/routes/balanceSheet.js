@@ -28,6 +28,7 @@ function cloneLines(lines) {
       };
       const inv = Number(i.invested);
       if (i.invested != null && Number.isFinite(inv) && inv > 0) line.invested = inv;
+      if (typeof i.liquid === 'boolean') line.liquid = i.liquid;
       return line;
     })
     .filter((i) => i.name);
@@ -180,6 +181,8 @@ router.put('/', async (req, res) => {
             // Optional "invested" amount; left out when empty so it falls back to the current value
             const inv = Number(a.invested);
             if (a.invested != null && a.invested !== '' && Number.isFinite(inv) && inv > 0) line.invested = inv;
+            // Optional liquid flag; only stored when set
+            if (typeof a.liquid === 'boolean') line.liquid = a.liquid;
             return line;
           })
           .filter((a) => a.name),
